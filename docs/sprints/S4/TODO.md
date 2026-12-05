@@ -1,0 +1,22 @@
+# S4: Tasks
+
+One commit per task. Goal and acceptance: [PRD.md](PRD.md). "Test first" means the red run is pasted before the fix.
+
+- [ ] T0 Docs: this PRD and TODO, D-029, ROADMAP S4 "In progress", S3 T13 ticked (PRs #7 and #8, merge `bf53269`, tag `v0.3.0`, GitHub release), CLAUDE.md release step 5 and test levels
+- [ ] T1 Chapter cut: `cut_mp3(src, dst, start_seconds, duration_seconds)` builds an FFmpeg argument list with `-c copy`. Real-FFmpeg test cuts a fixture and probes the result (test first)
+- [ ] T2 Manifest and ZIP: `build_manifest(...)` returns the JSON object. `write_chapter_zip(...)` stores `NN.mp3` and `manifest.json` uncompressed (test first)
+- [ ] T3 Export pipeline: `export_chapters(...)` writes all chapter files and the manifest into a temp directory and validates each file with `probe_mp3`. It fails on the first bad file (test first)
+- [ ] T4 Worker: call export before `complete_job`. Publish one directory per job. `CHAPTER_EXPORT_FAILED` on failure. Cancel check before publish. Remove older job directories after completion. Test: a failed export keeps previous files (test first)
+- [ ] T5 Storage and delete: `storage.chapter_dir(book_id, job_id)` with UUID checks and containment. `Store.latest_completed_job(book_id)`. Delete removes `data/chapters/{book_id}` (test first)
+- [ ] T6 API: two endpoints, `chapter_files_ready` on book detail, error codes, typed OpenAPI (test first)
+- [ ] T7 UI: per-chapter links, ZIP link, hint when files are not ready
+- [ ] T8 Real-model check through Compose: convert a multi-chapter book, probe each file, open the ZIP, play one chapter, reconvert (files replaced), delete (files removed). Measure the time added per conversion. Record in ARCHITECTURE with the date
+- [ ] T9 Docs: ARCHITECTURE, DESIGN, README, ROADMAP (FR-10 Built, S4 Done), `make tree`
+- [ ] T10 Review sprint diff (CLAUDE section 18), fix findings
+- [ ] T11 PR to `develop`, release PR to `main`, tag `v0.4.0`, GitHub release, handoff
+
+Cut line: if the sprint runs long, T7 shows the ZIP link only, and per-chapter links move to S5. The API stays.
+
+## Next actions
+
+- [ ] T0 docs commit first. Check `ci.yml` for FFmpeg before T1.

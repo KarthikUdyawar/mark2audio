@@ -656,8 +656,8 @@ Each fact lives in exactly one document. Others link to it, never copy it.
 | `docs/sprints/Sn/TODO.md`                    | Tasks for sprint `Sn`                                   |
 
 - Docs describe what exists. Target state belongs only in ROADMAP and sprint PRDs.
-- Link with anchors (`path/doc.md#section`), paths relative to the linking file.
-- A changed decision gets a new `D-NNN` that supersedes the old one.
+- Not used: USER_FLOW, TECH_RULES, TESTING, DEVSECOPS, CHANGELOG. Their content lives in the
+  files above ([D-006](docs/DECISION.md)). Add a file only with a `D-NNN`.
 
 ### Sprint workflow
 
@@ -688,8 +688,9 @@ Release recipe (`gh` is authenticated; create a new `sprint:Sn` label first with
    `gh pr create` with `--base main`, labels `release`, `v0.N.0`, `sprint:Sn`, then watch and merge.
 4. `git fetch origin`, then `git tag -a v0.N.0 "$(git rev-parse origin/main)" -m "..."` and
    `git push origin v0.N.0`.
-5. Compare `git rev-parse origin/main^{tree} origin/develop^{tree}`; back-merge only if they differ.
-6. Clean up: `make down`, switch to `develop`, delete the local and remote `feature/*` and
+5. `gh release create v0.N.0 --verify-tag --title "v0.N.0" --notes-file /tmp/notes.md`.
+6. Compare `git rev-parse origin/main^{tree} origin/develop^{tree}`; back-merge only if they differ.
+7. Clean up: `make down`, switch to `develop`, delete the local and remote `feature/*` and
    `release/*` branches.
 
 ### Skills
@@ -714,6 +715,16 @@ Release recipe (`gh` is authenticated; create a new `sprint:Sn` label first with
 - Never `pkill -f` a pattern that appears in your own command text.
 - No new dependency, layer, or service without a `D-NNN`.
 - Technical rules: see [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- Security scanning: ruff `S` ([D-014](docs/DECISION.md)), gitleaks and codespell in hooks,
+  Trivy and Sonar opt-in. No DAST or ARTEX integration.
+
+### Test levels
+
+- L0 local: `make test lint typecheck`. Pre-commit runs checks on commit and pytest on push.
+- L1 PR and push CI: `make ci` (act) before opening the PR. CI runs the same make targets.
+- Real model: `make smoke` by hand when the adapter, model or FFmpeg changes. Never in CI.
+- Not used yet: nightly, load, DAST, penetration testing and ARTEX. Add one only with a `D-NNN`
+  when a requirement appears.
 
 ### Working with the maintainer
 
