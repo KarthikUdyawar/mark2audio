@@ -8,7 +8,7 @@ One commit per task. Goal and acceptance: [PRD.md](PRD.md). "Test first" means t
 - [x] T3 Export pipeline: `export_chapters(...)` writes all chapter files and the manifest into a temp directory and validates each file with `probe_mp3`. It fails on the first bad file (test first)
 - [x] T4 Worker: call export before `complete_job`. Publish one directory per job. `CHAPTER_EXPORT_FAILED` on failure. Cancel check before publish. Remove older job directories after completion. Test: a failed export keeps previous files (test first)
 - [x] T5 Storage and delete: `storage.chapter_dir(book_id, job_id)` with UUID checks and containment. `Store.latest_completed_job(book_id)`. Delete removes `data/chapters/{book_id}` (test first)
-- [ ] T6 API: two endpoints, `chapter_files_ready` on book detail, error codes, typed OpenAPI (test first)
+- [x] T6 API: two endpoints, `chapter_files_ready` on book detail, error codes, typed OpenAPI (test first)
 - [ ] T7 UI: per-chapter links, ZIP link, hint when files are not ready
 - [ ] T8 Real-model check through Compose: convert a multi-chapter book, probe each file, open the ZIP, play one chapter, reconvert (files replaced), delete (files removed). Measure the time added per conversion. Record in ARCHITECTURE with the date
 - [ ] T9 Docs: ARCHITECTURE, DESIGN, README, ROADMAP (FR-10 Built, S4 Done), `make tree`

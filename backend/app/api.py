@@ -26,13 +26,14 @@ from app.schemas import (
     JobOut,
     VoiceOut,
 )
-from app.storage import book_dir, remove_tree
+from app.storage import book_dir, chapter_dir, remove_tree
 from app.store import Book, Job, JobParams, Store
 from app.tts import SPEED_RANGE, TtsEngine
 
 STATIC = Path(__file__).parent / "static"
 log = logging.getLogger("mark2audio.api")
 ERROR_STATUSES = (400, 404, 409, 413, 422, 500, 503, 507)
+BINARY_SCHEMA = {"type": "string", "format": "binary"}
 
 
 class ConvertRequest(BaseModel):
@@ -91,6 +92,16 @@ def create_app(settings: Settings, engine: TtsEngine) -> FastAPI:
             )
         except FileNotFoundError:
             raise AppError("SOURCE_MISSING", "Book source file is missing.", 500) from None
+
+    def ready_chapter_dir(book_id: str) -> Path | None:
+        latest = store.latest_completed_job(book_id)
+        if latest is None:
+            return None
+        folder = chapter_dir(settings.chapters_dir, book_id, latest.id)
+        return folder if folder.is_dir() else None
+
+    def files_missing() -> AppError:
+        return AppError("CHAPTER_FILES_MISSING", "Chapter files are not ready. Reconvert.", 404)
 
     @api.get("/health")
     def health() -> HealthOut:
@@ -159,6 +170,7 @@ def create_app(settings: Settings, engine: TtsEngine) -> FastAPI:
                 for r in rows
             ],
             latest_job=_job_out(latest) if latest else None,
+            chapter_files_ready=ready_chapter_dir(book_id) is not None,
         )
 
     @api.delete("/books/{book_id}", status_code=204)
@@ -215,6 +227,37 @@ def create_app(settings: Settings, engine: TtsEngine) -> FastAPI:
         if book.status != "completed" or not path.is_file():
             raise AppError("NOT_READY", "Audio is not ready.", 404)
         return FileResponse(path, media_type="audio/mpeg", filename=f"{_slug(book.title)}.mp3")
+
+    @api.get(
+        "/books/{book_id}/chapters/{number}.mp3",
+        response_class=FileResponse,
+        responses={200: {"content": {"audio/mpeg": {"schema": BINARY_SCHEMA}}}},
+    )
+    def chapter_audio(book_id: str, number: int) -> FileResponse:
+        book = store.get_book(book_id)
+        folder = ready_chapter_dir(book_id)
+        if folder is None:
+            raise files_missing()
+        if not any(r.number == number for r in store.get_chapters(book_id)):
+            raise AppError("CHAPTER_NOT_FOUND", "Chapter not found.", 404)
+        path = folder / f"{number:02d}.mp3"
+        if not path.is_file():
+            raise files_missing()
+        name = f"{_slug(book.title)}-{number:02d}.mp3"
+        return FileResponse(path, media_type="audio/mpeg", filename=name)
+
+    @api.get(
+        "/books/{book_id}/chapters.zip",
+        response_class=FileResponse,
+        responses={200: {"content": {"application/zip": {"schema": BINARY_SCHEMA}}}},
+    )
+    def chapters_zip(book_id: str) -> FileResponse:
+        book = store.get_book(book_id)
+        folder = ready_chapter_dir(book_id)
+        if folder is None or not (folder / "chapters.zip").is_file():
+            raise files_missing()
+        name = f"{_slug(book.title)}-chapters.zip"
+        return FileResponse(folder / "chapters.zip", media_type="application/zip", filename=name)
 
     app = FastAPI(title="Mark2Audio")
 
