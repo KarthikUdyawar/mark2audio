@@ -11,6 +11,7 @@ from app.chunker import chunk_chapters
 from app.config import Settings
 from app.encoder import WavSink, encode_mp3, probe_mp3
 from app.errors import AppError, as_disk_full
+from app.export import ChapterEntry, export_chapters
 from app.parser import Chapter, parse_markdown
 from app.storage import book_dir
 from app.store import ChapterRow, Job, Store
@@ -37,6 +38,8 @@ def run_pending(store: Store, engine: TtsEngine, settings: Settings) -> bool:
     try:
         rows, book_seconds = _convert(store, engine, settings, job, temp)
         _unless_cancelled(lambda: store.complete_job(job.id, rows, book_seconds))
+        if store.get_job(job.id).status == "completed":
+            _remove_older_chapter_dirs(settings, job)
     except _CancelledError:
         pass
     except Exception as err:
@@ -67,13 +70,35 @@ def _unless_cancelled(action: Callable[[], None]) -> None:
             raise
 
 
-def _timed_rows(chapters: list[Chapter], seconds: list[float]) -> list[ChapterRow]:
-    rows: list[ChapterRow] = []
+def _chapter_entries(chapters: list[Chapter], seconds: list[float]) -> list[ChapterEntry]:
+    entries: list[ChapterEntry] = []
     start = 0.0
     for number, (chapter, length) in enumerate(zip(chapters, seconds, strict=True), start=1):
-        rows.append(ChapterRow(number, chapter.title, start, length))
+        entries.append(ChapterEntry(number, chapter.title, start, length))
         start += length
-    return rows
+    return entries
+
+
+def _timed_rows(chapters: list[Chapter], seconds: list[float]) -> list[ChapterRow]:
+    return [
+        ChapterRow(e.number, e.title, e.start_seconds, e.duration_seconds)
+        for e in _chapter_entries(chapters, seconds)
+    ]
+
+
+def _publish_chapters(settings: Settings, job: Job, export_dir: Path) -> None:
+    target = book_dir(settings.data_dir / "chapters", job.book_id) / job.id
+    target.parent.mkdir(parents=True, exist_ok=True)
+    os.replace(export_dir, target)
+
+
+def _remove_older_chapter_dirs(settings: Settings, job: Job) -> None:
+    book_chapters = book_dir(settings.data_dir / "chapters", job.book_id)
+    if not book_chapters.is_dir():
+        return
+    for old in book_chapters.iterdir():
+        if old.name != job.id:
+            shutil.rmtree(old, ignore_errors=True)
 
 
 def _convert(
@@ -107,9 +132,12 @@ def _convert(
     beat(settings)
     encode_mp3(wav, part, job.bitrate_kbps, book.title, settings.ffmpeg_timeout_s)
     book_seconds = probe_mp3(part)
+    export_dir = temp / "chapters"
+    export_chapters(part, _chapter_entries(chapters, seconds), book_seconds, book.title, export_dir)
     if store.get_job(job.id).status == "cancelled":
         raise _CancelledError
     os.replace(part, out_dir / "audiobook.mp3")  # atomic publish
+    _publish_chapters(settings, job, export_dir)
     return _timed_rows(chapters, seconds), book_seconds
 
 
