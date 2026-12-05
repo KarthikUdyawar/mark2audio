@@ -15,7 +15,7 @@ One commit per task. Goal and acceptance: [PRD.md](PRD.md). "Test first" means t
   - Listened to 01.mp3 with ffplay (2026-12-05). Added cost is total reconvert time only; export share not isolated. ARCHITECTURE record goes in T9.
 - [x] T9 Docs: ARCHITECTURE, DESIGN, ROADMAP (FR-10 Built), `make tree`. README needed no change. S4 Done moves to T11.
 - [x] T10 Review sprint diff (CLAUDE section 18), fix findings. Fixed: publish order (0b02f0c), FFmpeg out-of-space to DISK_FULL (c4b709c). Known, not fixed: export does not beat the worker heartbeat; cut_mp3 argument list is hand-formatted.
-- [ ] T11 PR to `develop`, release PR to `main`, tag `v0.4.0`, GitHub release, handoff
+- [x] T11 PR to `develop` (#9), release PR to `main` (#10), tag `v0.4.0` on `ac3c9af`, GitHub release. Handoff: S5 is next (ROADMAP Planned scope).
 
 Cut line: if the sprint runs long, T7 shows the ZIP link only, and per-chapter links move to S5. The API stays.
 
