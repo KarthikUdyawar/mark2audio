@@ -30,7 +30,7 @@ download.
 ## Requirements status
 
 Baseline MVP requirements (full acceptance criteria: `git show cd46e5b:docs/PRD.md`). Status as
-of 2026-11-28. How each is built: [ARCHITECTURE.md](ARCHITECTURE.md).
+of 2026-12-05. How each is built: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 | ID    | Requirement                                                     | Pri | Status                                |
 | ----- | --------------------------------------------------------------- | --- | ------------------------------------- |
@@ -43,7 +43,7 @@ of 2026-11-28. How each is built: [ARCHITECTURE.md](ARCHITECTURE.md).
 | FR-07 | Job lifecycle, monotonic progress, safe errors                  | P0  | Built                                 |
 | FR-08 | Library, detail, delete, durations                              | P0  | Built                                 |
 | FR-09 | Playback and download                                           | P0  | Built                                 |
-| FR-10 | Chapter MP3s and ZIP with manifest                              | P1  | Not built                             |
+| FR-10 | Chapter MP3s and ZIP with manifest                              | P1  | Built                                 |
 | FR-11 | Cancellation                                                    | P1  | Built (API, worker, UI)               |
 
 ## Sprints
