@@ -30,7 +30,7 @@ download.
 ## Requirements status
 
 Baseline MVP requirements (full acceptance criteria: `git show cd46e5b:docs/PRD.md`). Status as
-of 2026-11-28. How each is built: [ARCHITECTURE.md](ARCHITECTURE.md).
+of 2026-12-05. How each is built: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 | ID    | Requirement                                                     | Pri | Status                                |
 | ----- | --------------------------------------------------------------- | --- | ------------------------------------- |
@@ -43,7 +43,7 @@ of 2026-11-28. How each is built: [ARCHITECTURE.md](ARCHITECTURE.md).
 | FR-07 | Job lifecycle, monotonic progress, safe errors                  | P0  | Built                                 |
 | FR-08 | Library, detail, delete, durations                              | P0  | Built                                 |
 | FR-09 | Playback and download                                           | P0  | Built                                 |
-| FR-10 | Chapter MP3s and ZIP with manifest                              | P1  | Not built                             |
+| FR-10 | Chapter MP3s and ZIP with manifest                              | P1  | Built                                 |
 | FR-11 | Cancellation                                                    | P1  | Built (API, worker, UI)               |
 
 ## Sprints
@@ -57,7 +57,7 @@ Per-sprint `PRD.md` and `TODO.md` live in `sprints/SN/`.
 | [S1](sprints/S1/PRD.md) | Verify the baseline: real model, Docker, offline                   | `v0.1.0` | Done    |
 | [S2](sprints/S2/PRD.md) | Ops hardening: worker health check, API errors                     | `v0.2.0` | Done    |
 | [S3](sprints/S3/PRD.md) | Data foundation: migrations, chapters, durations, typed responses  | `v0.3.0` | Done    |
-| S4                      | Chapter export: chapter MP3s and ZIP with manifest                 | `v0.4.0` | Planned |
+| S4                      | Chapter export: chapter MP3s and ZIP with manifest                 | `v0.4.0` | Done    |
 | S5                      | Robustness and recovery: bad input, FFmpeg failure, crash, headers | `v0.5.0` | Planned |
 | S6                      | Content quality: headings, alt text, normalization, pronunciation  | `v0.6.0` | Planned |
 | S7                      | Library lifecycle: retention, cleanup, usage, retry, history       | `v0.7.0` | Planned |

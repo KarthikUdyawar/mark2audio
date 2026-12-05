@@ -151,6 +151,11 @@
       <h3 id="result-heading">Generated audiobook</h3>
       <audio id="player" controls aria-label="Listen to generated audiobook"></audio>
       <p><a id="dl">Download MP3</a></p>
+      <section aria-labelledby="chapter-files-heading">
+        <h4 id="chapter-files-heading">Chapter files</h4>
+        <p><a id="zip" hidden>Download chapters (ZIP)</a></p>
+        <p id="chapterhint" hidden>Reconvert this book to create chapter files.</p>
+      </section>
     </section>
   </section>
 
@@ -220,6 +225,7 @@
           })
       );
       showJob(book.latest_job, book.status);
+      showChapterFiles(book);
       if (book.latest_job && !TERMINAL.includes(book.latest_job.status)) poll(book.latest_job.id);
     }
 
@@ -235,12 +241,22 @@
       if (status === "completed") { $("#player").src = $("#dl").href = `/api/v1/books/${bookId}/audio?t=${Date.now()}`; }
     }
 
+    function showChapterFiles(book) {
+      const ready = book.chapter_files_ready;
+      $("#zip").hidden = !ready; $("#zip").href = `/api/v1/books/${bookId}/chapters.zip`;
+      $("#chapterhint").hidden = ready;
+    }
+
+    async function refreshChapterFiles() {
+      showChapterFiles(await api("/books/" + bookId));
+    }
+
     function poll(id) {
       timer = setTimeout(async () => {
         try {
           const job = await api("/jobs/" + id);
           showJob(job, job.status === "completed" ? "completed" : "other");
-          if (TERMINAL.includes(job.status)) return loadBooks();
+          if (TERMINAL.includes(job.status)) { await refreshChapterFiles(); return loadBooks(); }
           poll(id);
         } catch (e) { $("#jobmsg").className = "err"; $("#jobmsg").textContent = e.message; }
       }, 1500);

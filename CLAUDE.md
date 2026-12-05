@@ -658,6 +658,8 @@ Each fact lives in exactly one document. Others link to it, never copy it.
 - Docs describe what exists. Target state belongs only in ROADMAP and sprint PRDs.
 - Link with anchors (`path/doc.md#section`), paths relative to the linking file.
 - A changed decision gets a new `D-NNN` that supersedes the old one.
+- Not used: USER_FLOW, TECH_RULES, TESTING, DEVSECOPS, CHANGELOG. Their content lives in the
+  files above ([D-006](docs/DECISION.md)). Add a file only with a `D-NNN`.
 
 ### Sprint workflow
 
@@ -688,8 +690,9 @@ Release recipe (`gh` is authenticated; create a new `sprint:Sn` label first with
    `gh pr create` with `--base main`, labels `release`, `v0.N.0`, `sprint:Sn`, then watch and merge.
 4. `git fetch origin`, then `git tag -a v0.N.0 "$(git rev-parse origin/main)" -m "..."` and
    `git push origin v0.N.0`.
-5. Compare `git rev-parse origin/main^{tree} origin/develop^{tree}`; back-merge only if they differ.
-6. Clean up: `make down`, switch to `develop`, delete the local and remote `feature/*` and
+5. `gh release create v0.N.0 --verify-tag --title "v0.N.0" --notes-file /tmp/notes.md`.
+6. Compare `git rev-parse origin/main^{tree} origin/develop^{tree}`; back-merge only if they differ.
+7. Clean up: `make down`, switch to `develop`, delete the local and remote `feature/*` and
    `release/*` branches.
 
 ### Skills
@@ -714,6 +717,16 @@ Release recipe (`gh` is authenticated; create a new `sprint:Sn` label first with
 - Never `pkill -f` a pattern that appears in your own command text.
 - No new dependency, layer, or service without a `D-NNN`.
 - Technical rules: see [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- Security scanning: ruff `S` ([D-014](docs/DECISION.md)), gitleaks and codespell in hooks,
+  Trivy and Sonar opt-in. No DAST or ARTEX integration.
+
+### Test levels
+
+- L0 local: `make test lint typecheck`. Pre-commit runs checks on commit and pytest on push.
+- L1 PR and push CI: `make ci` (act) before opening the PR. CI runs the same make targets.
+- Real model: `make smoke` by hand when the adapter, model or FFmpeg changes. Never in CI.
+- Not used yet: nightly, load, DAST, penetration testing and ARTEX. Add one only with a `D-NNN`
+  when a requirement appears.
 
 ### Working with the maintainer
 
@@ -722,13 +735,12 @@ Release recipe (`gh` is authenticated; create a new `sprint:Sn` label first with
 - Every code block, command, script and diff names its target file by path relative to the
   repo root (header line, `# target: path`, or diff header). Unlabeled code is not allowed.
 - Commands run from the repo root unless a `cd` is shown.
-- File changes: git diff for text docs, `uv run python - << 'PY'` mutation script for computed edits.
+- File changes: git diff for text docs. Scripted or multi-file edits use the edit tool below.
 - Never claim a command passed unless its output was shown.
 - Command blocks never contain `cd`: the maintainer's shell keeps the directory and the next
   block breaks. Everything runs from the repo root, for example
   `uv run --project backend pytest backend/tests/test_x.py --no-cov` for one file.
-- Mutation scripts check every `old` string (exactly one match) for all files before writing
-  any, so a failed assert leaves the tree untouched.
+- Mutation checks use the edit tool's `mutate` mode below. Never hand-write a mutation script.
 - Run `make check` before `git add`. Hooks reformat on commit (prettier realigns tables), so a
   first commit can fail: `git add` the changed files again and commit again.
 - Test first means the pasted red run comes before the fix. The fix, its test and the TODO tick
@@ -737,3 +749,34 @@ Release recipe (`gh` is authenticated; create a new `sprint:Sn` label first with
   (release) is ticked in the first commit of the next sprint, with PR numbers, commit hashes
   and tag.
 - Hand-verified runs (Docker health, offline) are recorded once in ARCHITECTURE with the date.
+
+### Edit tool (`backups/edit.py`)
+
+Use it for every scripted file edit and for mutation checks. Run commands from the repo root.
+The spec goes on stdin.
+
+Spec format. Directives start with `@@ ` and the text has no trailing newline:
+
+    @@ FILE docs/example.md
+    @@ NAME M1                 (optional, mutate label)
+    @@ WANT 2                  (optional, predicted kills, mutate only)
+    @@ OLD
+    <anchor, must occur exactly once; empty OLD creates a new file>
+    @@ NEW
+    <replacement>
+
+Commands:
+
+- `python3 backups/edit.py edit` applies all blocks, all-or-nothing. Nothing is written if any
+  anchor fails.
+- `python3 backups/edit.py mutate --test "<cmd>"` runs one mutant per block, restores each file
+  byte-for-byte, and reports kills. A `WANT` mismatch exits non-zero.
+
+Rules:
+
+- Every OLD matches exactly once. Use one `@@ FILE` header per OLD/NEW pair.
+- `mutate` needs an explicit `--test` for this repo:
+  `--test "uv run --project backend pytest backend/tests -q -p no:cacheprovider --no-cov"`.
+  The default (`tests/unit`) does not exist here.
+- The edit tool does not run `make check`. Run it before `git add`.
+- A collection crash shows as ERROR, not as a kill. Treat it as a failed mutant run, not a success.

@@ -309,3 +309,10 @@ D-001 to D-005 were recorded retroactively from the MVP baseline (commit `cd46e5
   - Router-level `responses` document one error shape; the default 422 schema is replaced.
 - Consequence: schema changes are new numbered files with tests. Chapter sum and probed MP3
   length may differ slightly (padding).
+
+## D-029 Chapter export built by the worker during conversion
+
+- Date: 2026-12-05 · Status: accepted · Refines [D-027](#d-027--chapters-table-and-stored-durations)
+- Context: FR-10 needs chapter MP3s and a ZIP. Stream copy from the book MP3 is cheap, but an export inside an API request would run FFmpeg in the API process (API rule 10, TTS rule 9). An export on request also needs a job type, which is a schema change.
+- Decision: the worker writes `NN.mp3`, `manifest.json` and `chapters.zip` for each conversion, after the book MP3 validates and before `completed`. Files live in `data/chapters/{book_id}/{job_id}/`. The latest completed job defines the current files. Chapter cuts use `-c copy`.
+- Consequence: conversion takes slightly longer. A book uses about three times its MP3 size on disk. Books converted before S4 need a reconversion for chapter files. Retention is S7. Cuts snap to MP3 frame boundaries.

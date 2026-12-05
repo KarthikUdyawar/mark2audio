@@ -11,6 +11,7 @@ import numpy.typing as npt
 
 from app.errors import AppError
 
+ENCODE_TIMEOUT_S = 1800
 PROBE_TIMEOUT_S = 60
 DIAGNOSTIC_BYTES = 500
 
@@ -53,19 +54,32 @@ def ffmpeg_args(wav: Path, out: Path, bitrate_kbps: int, title: str) -> list[str
     ]  # fmt: skip
 
 
-def encode_mp3(wav: Path, out: Path, bitrate_kbps: int, title: str, timeout_s: int = 1800) -> None:
+def _run_ffmpeg(args: list[str], timeout_s: int) -> None:
     try:
-        run = subprocess.run(
-            ffmpeg_args(wav, out, bitrate_kbps, title),
-            capture_output=True, timeout=timeout_s, check=False,
-        )  # fmt: skip
+        run = subprocess.run(args, capture_output=True, timeout=timeout_s, check=False)
     except (OSError, subprocess.TimeoutExpired):
         raise AppError("ENCODE_FAILED", "Audio encoding failed.", 500) from None
+    if run.returncode != 0 and b"No space left on device" in run.stderr:
+        raise AppError("DISK_FULL", "Not enough disk space.", 507)
     if run.returncode != 0:
         # Diagnostics go to server logs via the exception chain, not to the API client.
         raise AppError("ENCODE_FAILED", "Audio encoding failed.", 500) from RuntimeError(
             run.stderr[-DIAGNOSTIC_BYTES:].decode(errors="replace")
         )
+
+
+def encode_mp3(
+    wav: Path, out: Path, bitrate_kbps: int, title: str, timeout_s: int = ENCODE_TIMEOUT_S
+) -> None:
+    _run_ffmpeg(ffmpeg_args(wav, out, bitrate_kbps, title), timeout_s)
+
+
+def cut_mp3(src: Path, dst: Path, start_seconds: float, duration_seconds: float) -> None:
+    """Copy one span of an MP3 without re-encoding; cuts snap to MP3 frame boundaries."""
+    args = ["ffmpeg", "-y", "-nostdin", "-loglevel", "error", "-ss", f"{start_seconds:.3f}",
+            "-i", str(src), "-t", f"{duration_seconds:.3f}", "-codec:a", "copy",
+            "-f", "mp3", str(dst)]  # fmt: skip
+    _run_ffmpeg(args, ENCODE_TIMEOUT_S)
 
 
 def probe_mp3(path: Path) -> float:
