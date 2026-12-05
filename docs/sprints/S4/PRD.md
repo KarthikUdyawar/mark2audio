@@ -30,6 +30,7 @@ Stored, not compressed. Entries: `NN.mp3` for each chapter, plus `manifest.json`
 
 - Export on request, or as a separate job type. That needs a schema change and breaks API rule 10.
 - Chapter player or navigation UI.
+- Per-chapter download links in the web UI. S4 shows the ZIP link only; per-chapter links move to S5.
 - A manifest endpoint. The manifest is inside the ZIP.
 - ZIP compression. Formats other than MP3.
 - Chapter files for books converted before S4 without a reconversion.
