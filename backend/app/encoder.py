@@ -59,6 +59,8 @@ def _run_ffmpeg(args: list[str], timeout_s: int) -> None:
         run = subprocess.run(args, capture_output=True, timeout=timeout_s, check=False)
     except (OSError, subprocess.TimeoutExpired):
         raise AppError("ENCODE_FAILED", "Audio encoding failed.", 500) from None
+    if run.returncode != 0 and b"No space left on device" in run.stderr:
+        raise AppError("DISK_FULL", "Not enough disk space.", 507)
     if run.returncode != 0:
         # Diagnostics go to server logs via the exception chain, not to the API client.
         raise AppError("ENCODE_FAILED", "Audio encoding failed.", 500) from RuntimeError(

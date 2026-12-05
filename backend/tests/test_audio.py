@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from app.encoder import WavSink, cut_mp3, encode_mp3, ffmpeg_args, probe_mp3
+from app.encoder import WavSink, _run_ffmpeg, cut_mp3, encode_mp3, ffmpeg_args, probe_mp3
 from app.errors import AppError
 
 
@@ -76,6 +76,13 @@ def test_cut_mp3_returns_requested_span(tmp_path: Path) -> None:
     encode_mp3(tmp_path / "a.wav", tmp_path / "book.mp3", 128, "Book")
     cut_mp3(tmp_path / "book.mp3", tmp_path / "ch.mp3", start_seconds=1.0, duration_seconds=1.0)
     assert abs(probe_mp3(tmp_path / "ch.mp3") - 1.0) < 0.1
+
+
+def test_ffmpeg_disk_full_maps_to_disk_full() -> None:
+    args = ["sh", "-c", "echo 'No space left on device' >&2; exit 1"]
+    with pytest.raises(Exception) as info:
+        _run_ffmpeg(args, 10)
+    assert getattr(info.value, "code", None) == "DISK_FULL"
 
 
 def test_cut_missing_source_is_safe_error(tmp_path: Path) -> None:
