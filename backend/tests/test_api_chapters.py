@@ -1,6 +1,7 @@
 import io
 import shutil
 import zipfile
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -44,6 +45,13 @@ def test_chapter_downloads_after_conversion(
     assert archive.status_code == 200 and archive.headers["content-type"] == "application/zip"
     names = zipfile.ZipFile(io.BytesIO(archive.content)).namelist()
     assert sorted(names) == ["01.mp3", "02.mp3", "manifest.json"]
+
+
+def test_index_page_links_zip_and_reconvert_hint() -> None:
+    page = Path(__file__).resolve().parents[1] / "app" / "static" / "index.html"
+    html = page.read_text(encoding="utf-8")
+    assert "/chapters.zip" in html
+    assert "Reconvert this book to create chapter files." in html
 
 
 def test_downloads_report_missing_files_before_conversion(client: TestClient) -> None:
