@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from app.encoder import WavSink, encode_mp3, ffmpeg_args, probe_mp3
+from app.encoder import WavSink, cut_mp3, encode_mp3, ffmpeg_args, probe_mp3
 from app.errors import AppError
 
 
@@ -68,4 +68,19 @@ def test_encode_without_ffmpeg_is_safe_error(
     monkeypatch.setenv("PATH", str(tmp_path / "no-binaries-here"))
     with pytest.raises(AppError) as err:
         encode_mp3(tmp_path / "a.wav", tmp_path / "o.part", 192, "T")
+    assert err.value.code == "ENCODE_FAILED" and str(tmp_path) not in err.value.message
+
+
+def test_cut_mp3_returns_requested_span(tmp_path: Path) -> None:
+    make_wav(tmp_path / "a.wav", seconds=3.0)
+    encode_mp3(tmp_path / "a.wav", tmp_path / "book.mp3", 128, "Book")
+    cut_mp3(tmp_path / "book.mp3", tmp_path / "ch.mp3", start_seconds=1.0, duration_seconds=1.0)
+    assert abs(probe_mp3(tmp_path / "ch.mp3") - 1.0) < 0.1
+
+
+def test_cut_missing_source_is_safe_error(tmp_path: Path) -> None:
+    with pytest.raises(AppError) as err:
+        cut_mp3(
+            tmp_path / "missing.mp3", tmp_path / "ch.mp3", start_seconds=0.0, duration_seconds=1.0
+        )
     assert err.value.code == "ENCODE_FAILED" and str(tmp_path) not in err.value.message
