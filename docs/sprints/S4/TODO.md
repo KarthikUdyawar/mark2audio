@@ -13,7 +13,7 @@ One commit per task. Goal and acceptance: [PRD.md](PRD.md). "Test first" means t
 - [x] T8 Real-model check through Compose: convert a multi-chapter book, probe each file, open the ZIP, play one chapter, reconvert (files replaced), delete (files removed). Measure the time added per conversion. Record in ARCHITECTURE with the date
   - Done 2026-12-05 (real Kokoro, Compose): 3-chapter convert, ZIP with 01-03.mp3 and manifest.json, probes match manifest within MP3 frame snap; reconvert completed 6/6 in 4 s wall time with files replaced; delete returned 204 and the chapter folder is gone from disk.
   - Listened to 01.mp3 with ffplay (2026-12-05). Added cost is total reconvert time only; export share not isolated. ARCHITECTURE record goes in T9.
-- [ ] T9 Docs: ARCHITECTURE, DESIGN, README, ROADMAP (FR-10 Built, S4 Done), `make tree`
+- [x] T9 Docs: ARCHITECTURE, DESIGN, ROADMAP (FR-10 Built), `make tree`. README needed no change. S4 Done moves to T11.
 - [ ] T10 Review sprint diff (CLAUDE section 18), fix findings
 - [ ] T11 PR to `develop`, release PR to `main`, tag `v0.4.0`, GitHub release, handoff
 
