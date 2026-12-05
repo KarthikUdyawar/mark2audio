@@ -5,6 +5,9 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from app.encoder import cut_mp3, probe_mp3
+from app.errors import AppError
+
 
 @dataclass(frozen=True)
 class ChapterEntry:
@@ -42,3 +45,27 @@ def write_chapter_zip(out: Path, files: list[Path], manifest: dict[str, object])
         for path in files:
             z.write(path, arcname=path.name)
         z.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+
+
+def export_chapters(
+    book_mp3: Path,
+    chapters: list[ChapterEntry],
+    total_duration_seconds: float,
+    book_title: str,
+    out_dir: Path,
+) -> None:
+    """Write NN.mp3 per chapter, manifest.json and chapters.zip; the first bad chapter fails all."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    mp3_files: list[Path] = []
+    for chapter in chapters:
+        target = out_dir / chapter_file_name(chapter.number)
+        try:
+            cut_mp3(book_mp3, target, chapter.start_seconds, chapter.duration_seconds)
+            probe_mp3(target)
+        except AppError as exc:
+            raise AppError("CHAPTER_EXPORT_FAILED", "Chapter export failed.", 500) from exc
+        mp3_files.append(target)
+    manifest = build_manifest(book_title, total_duration_seconds, chapters)
+    manifest_text = json.dumps(manifest, ensure_ascii=False, indent=2)
+    (out_dir / "manifest.json").write_text(manifest_text, encoding="utf-8")
+    write_chapter_zip(out_dir / "chapters.zip", mp3_files, manifest)
