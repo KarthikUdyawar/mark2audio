@@ -4,7 +4,7 @@ One commit per task. Goal and acceptance: [PRD.md](PRD.md). "Test first" means t
 
 - [x] T0 Docs: this PRD and TODO, D-029, ROADMAP S4 "In progress", S3 T13 ticked (PRs #7 and #8, merge `bf53269`, tag `v0.3.0`, GitHub release), CLAUDE.md release step 5 and test levels
 - [x] T1 Chapter cut: `cut_mp3(src, dst, start_seconds, duration_seconds)` builds an FFmpeg argument list with `-c copy`. Real-FFmpeg test cuts a fixture and probes the result (test first)
-- [ ] T2 Manifest and ZIP: `build_manifest(...)` returns the JSON object. `write_chapter_zip(...)` stores `NN.mp3` and `manifest.json` uncompressed (test first)
+- [x] T2 Manifest and ZIP: `build_manifest(...)` returns the JSON object. `write_chapter_zip(...)` stores `NN.mp3` and `manifest.json` uncompressed (test first)
 - [ ] T3 Export pipeline: `export_chapters(...)` writes all chapter files and the manifest into a temp directory and validates each file with `probe_mp3`. It fails on the first bad file (test first)
 - [ ] T4 Worker: call export before `complete_job`. Publish one directory per job. `CHAPTER_EXPORT_FAILED` on failure. Cancel check before publish. Remove older job directories after completion. Test: a failed export keeps previous files (test first)
 - [ ] T5 Storage and delete: `storage.chapter_dir(book_id, job_id)` with UUID checks and containment. `Store.latest_completed_job(book_id)`. Delete removes `data/chapters/{book_id}` (test first)
