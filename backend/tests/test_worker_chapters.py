@@ -30,6 +30,25 @@ def test_completed_job_publishes_chapter_files(
     assert published == CHAPTER_FILES
 
 
+def test_failed_chapter_publish_keeps_previous_audio(
+    settings: Settings, store: Store, engine: FakeTts, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    book_id = add_book(settings, store, TEXT)
+    store.create_job(book_id, PARAMS)
+    run_pending(store, engine, settings)
+    audio = settings.audio_dir / book_id / "audiobook.mp3"
+    before = audio.read_bytes()
+    second = store.create_job(book_id, JobParams("fake_a", "en-us", 1.0, 192, False))
+
+    def publish_fails(*_args: object) -> None:
+        raise OSError("publish failed")
+
+    monkeypatch.setattr(worker, "_publish_chapters", publish_fails)
+    run_pending(store, engine, settings)
+    assert store.get_job(second.id).status == "failed"
+    assert audio.read_bytes() == before
+
+
 def test_failed_export_keeps_previous_chapter_files(
     settings: Settings, store: Store, engine: FakeTts, monkeypatch: pytest.MonkeyPatch
 ) -> None:

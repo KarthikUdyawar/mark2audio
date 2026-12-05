@@ -136,8 +136,10 @@ def _convert(
     export_chapters(part, _chapter_entries(chapters, seconds), book_seconds, book.title, export_dir)
     if store.get_job(job.id).status == "cancelled":
         raise _CancelledError
-    os.replace(part, out_dir / "audiobook.mp3")  # atomic publish
+    # Chapter folder first: it is served only once complete_job runs, so a failure
+    # here leaves the previous audio in place.
     _publish_chapters(settings, job, export_dir)
+    os.replace(part, out_dir / "audiobook.mp3")  # atomic publish
     return _timed_rows(chapters, seconds), book_seconds
 
 
