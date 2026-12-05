@@ -123,6 +123,14 @@ stateDiagram-v2
 Chapter timing comes from samples per chunk; silence after a chunk belongs to the chapter before
 it. Book duration comes from `probe_mp3`, so the chapter sum can differ slightly (MP3 padding).
 
+Chapter export ([D-029](DECISION.md)) runs in the same job, after the book is probed and before the
+old audio is replaced. Each chapter is cut from `audiobook.mp3.part` with stream copy (no
+re-encode), and each cut is probed. The files go to `temp/<job>/chapters` with `manifest.json` and
+`chapters.zip`. A cancel check follows, then `os.replace` swaps the audio, the chapter folder is
+published with one rename, and `complete_job` runs. A failed export fails the job with
+`CHAPTER_EXPORT_FAILED` and keeps the previous audio and chapter folder. Older chapter folders are
+removed only when the job completes.
+
 The model is loaded once per worker process (`load_engine` in `main`).
 
 ## Measured performance
@@ -139,6 +147,9 @@ Python process (not Docker), 2026-11-21:
 - Chunk size: chunks up to 1600 characters synthesize without truncation, because `kokoro-onnx`
   splits long text itself (510 phonemes). `M2A_CHUNK_MAX_CHARS` therefore only bounds memory and
   progress granularity.
+- Chapter export, real model, Compose, 2026-12-05 (3 chapters, 6 chunks): reconvert completed in
+  4 s wall time, polled every 1 s. The figure is total reconvert time. No baseline run with export
+  off was taken, so the export share is not isolated.
 
 ## API
 
@@ -163,11 +174,17 @@ removes its folder. Book and job ids are UUIDs.
 | `POST`   | `/jobs/{job_id}/cancel`    | 200       |
 | `GET`    | `/books/{book_id}/audio`   | 200 (MP3) |
 
+Chapter endpoints (`GET /books/{book_id}/chapters/{number}.mp3` and `GET /books/{book_id}/chapters.zip`)
+serve the latest completed job's files. Book detail (`GET /books/{book_id}`) adds
+`chapter_files_ready`. Missing files return 404 `CHAPTER_FILES_MISSING`; an unknown number returns
+404 `CHAPTER_NOT_FOUND`. Both routes are listed in the OpenAPI schema.
+
 ## Storage
 
 ```text
 data/uploads/{book_id}/source.md
 data/audio/{book_id}/audiobook.mp3        (+ audiobook.mp3.part while publishing)
+data/chapters/{book_id}/{job_id}/         NN.mp3, manifest.json, chapters.zip (latest completed job)
 data/temp/{job_id}/book.wav               (removed after each job)
 data/mark2audio.db
 data/mark2audio.db.pre-v<N>                (copy taken before a migration)
@@ -175,7 +192,8 @@ models/kokoro/{kokoro-v1.0.onnx, voices-v1.0.bin}   (mounted, outside the image)
 ```
 
 `storage.book_dir` accepts only UUIDs, resolves the path, and requires it to be a direct child of
-the root (blocks traversal and symlink escape).
+the root (blocks traversal and symlink escape). `storage.chapter_dir` applies the same checks to the
+job id, and delete removes the book's chapter folder.
 
 ## Runtime
 
