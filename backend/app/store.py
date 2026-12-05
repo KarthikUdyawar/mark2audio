@@ -210,6 +210,15 @@ class Store:
             ).fetchone()
         return _job(row) if row else None
 
+    def latest_completed_job(self, book_id: str) -> Job | None:
+        with self._tx() as db:
+            row = db.execute(
+                "SELECT * FROM jobs WHERE book_id=? AND status='completed' "
+                "ORDER BY created_at DESC, rowid DESC LIMIT 1",
+                (book_id,),
+            ).fetchone()
+        return _job(row) if row else None
+
     def claim_next(self) -> Job | None:
         """Atomically move the oldest queued job to processing; None if nothing queued."""
         with self._tx() as db:

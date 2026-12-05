@@ -13,7 +13,7 @@ from app.encoder import WavSink, encode_mp3, probe_mp3
 from app.errors import AppError, as_disk_full
 from app.export import ChapterEntry, export_chapters
 from app.parser import Chapter, parse_markdown
-from app.storage import book_dir
+from app.storage import book_dir, chapter_dir
 from app.store import ChapterRow, Job, Store
 from app.tts import TtsEngine, load_engine
 
@@ -87,13 +87,13 @@ def _timed_rows(chapters: list[Chapter], seconds: list[float]) -> list[ChapterRo
 
 
 def _publish_chapters(settings: Settings, job: Job, export_dir: Path) -> None:
-    target = book_dir(settings.data_dir / "chapters", job.book_id) / job.id
+    target = chapter_dir(settings.chapters_dir, job.book_id, job.id)
     target.parent.mkdir(parents=True, exist_ok=True)
     os.replace(export_dir, target)
 
 
 def _remove_older_chapter_dirs(settings: Settings, job: Job) -> None:
-    book_chapters = book_dir(settings.data_dir / "chapters", job.book_id)
+    book_chapters = book_dir(settings.chapters_dir, job.book_id)
     if not book_chapters.is_dir():
         return
     for old in book_chapters.iterdir():

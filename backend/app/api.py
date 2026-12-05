@@ -167,6 +167,7 @@ def create_app(settings: Settings, engine: TtsEngine) -> FastAPI:
         store.delete_book(book_id)
         remove_tree(settings.uploads_dir, book_id)
         remove_tree(settings.audio_dir, book_id)
+        remove_tree(settings.chapters_dir, book_id)
         return Response(status_code=204)
 
     @api.get("/voices")
