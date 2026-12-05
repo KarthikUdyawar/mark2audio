@@ -112,7 +112,7 @@ def test_response_field_names_are_unchanged(client: TestClient) -> None:
     job = client.post(f"/api/v1/books/{book['id']}/convert", json=CONVERT).json()
     assert set(job) == JOB_KEYS
     detail = client.get(f"/api/v1/books/{book['id']}").json()
-    assert set(detail) == BOOK_KEYS | {"chapters", "latest_job"}
+    assert set(detail) == BOOK_KEYS | {"chapters", "latest_job", "chapter_files_ready"}
     assert set(detail["chapters"][0]) == {
         "number",
         "title",

@@ -53,6 +53,7 @@ class ChapterOut(BaseModel):
 class BookDetailOut(BookOut):
     chapters: list[ChapterOut]
     latest_job: JobOut | None
+    chapter_files_ready: bool
 
 
 class VoiceOut(BaseModel):

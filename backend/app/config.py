@@ -36,6 +36,10 @@ class Settings:
         return self.data_dir / "audio"
 
     @property
+    def chapters_dir(self) -> Path:
+        return self.data_dir / "chapters"
+
+    @property
     def temp_dir(self) -> Path:
         return self.data_dir / "temp"
 

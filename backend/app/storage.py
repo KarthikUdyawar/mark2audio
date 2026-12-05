@@ -20,6 +20,16 @@ def book_dir(root: Path, book_id: str) -> Path:
     return path
 
 
+def chapter_dir(root: Path, book_id: str, job_id: str) -> Path:
+    """Return `root/<book>/<job>`; both ids must be UUIDs."""
+    book = book_dir(root, book_id)
+    try:
+        clean_job = str(uuid.UUID(job_id))
+    except ValueError:
+        raise AppError("INVALID_ID", "Invalid identifier.", 404) from None
+    return book / clean_job
+
+
 def remove_tree(root: Path, book_id: str) -> None:
     path = book_dir(root, book_id)
     if path.exists():

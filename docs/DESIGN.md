@@ -36,6 +36,10 @@ bitrate (128, 192, 256; default 192), "Read code blocks aloud" checkbox. Sent as
 5. Failed job: `Failed: <message>` in `#jobmsg` (class `err`).
 6. Completed: `<audio controls>` and a download link on `/books/{id}/audio` (cache-busting `?t=`).
 7. Delete → browser `confirm` → `DELETE /books/{id}` → detail hidden.
+8. Completed with chapter files: the result section links the chapter ZIP
+   (`/books/{id}/chapters.zip`). When `chapter_files_ready` is false, it shows "Reconvert this book
+   to create chapter files." instead. The state refreshes when a conversion reaches a terminal
+   status.
 
 API contract: [ARCHITECTURE.md](ARCHITECTURE.md#api).
 
@@ -47,7 +51,7 @@ player, native `button`, `progress` and `audio` elements. Not audited.
 
 ### Gaps
 
-No settings page or chapter downloads. No TypeScript, no UI tests, script is
+No settings page. Per-chapter download links are planned for S5; the chapter ZIP link is in place. No TypeScript, no UI tests, script is
 inline. Planned work: [ROADMAP.md](ROADMAP.md).
 
 ## Rules
