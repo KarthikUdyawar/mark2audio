@@ -143,12 +143,19 @@ def _convert(
     return _timed_rows(chapters, seconds), book_seconds
 
 
+def startup(store: Store, settings: Settings) -> None:
+    """Recover from a previous worker that died mid-job."""
+    store.fail_stale()
+    for part in settings.audio_dir.glob("*/*.mp3.part"):
+        part.unlink(missing_ok=True)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     settings = Settings.from_env()
     settings.ensure_dirs()
     store = Store(settings.db_path)
-    store.fail_stale()
+    startup(store, settings)
     engine = load_engine(settings)  # model loaded once per process
     log.info("worker ready")
     while True:
