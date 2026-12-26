@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 
 .PHONY: help setup install hooks api worker test smoke lint typecheck format check \
-        up down logs ci model trivy sonar tree status clean
+        up down logs ci model trivy sonar tree status clean e2e
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -71,6 +71,9 @@ worker: ## start background worker
 # ---------------------------------------------------------------------------
 # Code Quality
 # ---------------------------------------------------------------------------
+
+e2e: ## browser and chaos test of the worker-kill scenario (needs make up, real model)
+	uv run --project $(BACKEND_DIR) pytest e2e -p no:cacheprovider -q
 
 lint: ## run all pre-commit hooks except mypy and branch guard (fixes files)
 	SKIP=no-commit-to-branch,mypy uv run --project $(BACKEND_DIR) pre-commit run --all-files
