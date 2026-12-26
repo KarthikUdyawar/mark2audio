@@ -39,12 +39,12 @@ sequenceDiagram
 
 ## In scope
 
-- S5-R1 Per-job audio path `audio/{book}/{job}.mp3`. The worker encodes into temp space and renames into place.
+- S5-R1 Per-job audio path `audio/{book}/{job}.mp3`. The worker encodes to `{job}.mp3.part` beside it and renames into place, so the rename stays on one filesystem.
 - S5-R2 Audio and chapter endpoints resolve files through `latest_completed_job`.
-- S5-R3 A failed FFmpeg run, a failed export or a cancel keeps the previous served output unchanged.
+- S5-R3 A failed FFmpeg run, a failed export or a cancel keeps the previous served output unchanged. While the latest job is failed, `/books/{id}/audio` still serves the last completed audio, and book detail reports `audio_ready`.
 - S5-R4 Worker start removes `.part` files and any job file or chapter directory that no completed job references. Stale `processing` jobs still fail with `WORKER_RESTARTED` (existing `fail_stale`).
 - S5-R5 On completion, the worker removes older job files and chapter directories. Delete removes all of a book's output.
-- S5-R6 Books converted before S5 keep playing. The endpoint falls back to legacy `audiobook.mp3` when no completed job file exists. The sweep never removes a legacy file. Fallback removal is S6 or later.
+- S5-R6 Books converted before S5 keep playing. The endpoint falls back to legacy `audiobook.mp3` when the latest completed job has no file. The startup sweep never removes a legacy file. A completed job removes it as superseded.
 - S5-R7 Docs: ARCHITECTURE (publish order, sweep, error paths), DECISION D-030, ROADMAP (S5 Done, scope moved), README troubleshooting for orphan files.
 
 ## Out of scope
@@ -73,7 +73,7 @@ sequenceDiagram
 
 - Every behaviour above has a test that fails without the fix.
 - Failure tests use real FFmpeg fixtures where the code path touches FFmpeg. The kill test runs the worker in a subprocess and kills it during encode.
-- A real-model conversion through Compose, then a kill during a second conversion. The first output still plays and downloads unchanged after restart.
+- `make e2e` passes against the Compose stack with the real model: a kill during a reconversion leaves the first audio downloadable and unchanged, with no partial file.
 - Pre-S5 book plays through the legacy fallback. Reconversion creates the per-job file.
 - `make lint typecheck test` and `make ci` pass. Coverage stays at or above 80%.
 - Docs match behaviour. No fact appears in two docs.
