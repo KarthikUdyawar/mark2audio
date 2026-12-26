@@ -40,6 +40,7 @@ def run_pending(store: Store, engine: TtsEngine, settings: Settings) -> bool:
         _unless_cancelled(lambda: store.complete_job(job.id, rows, book_seconds))
         if store.get_job(job.id).status == "completed":
             _remove_older_chapter_dirs(settings, job)
+            _remove_older_audio(settings, job)
     except _CancelledError:
         pass
     except Exception as err:
@@ -52,7 +53,7 @@ def run_pending(store: Store, engine: TtsEngine, settings: Settings) -> bool:
             _settle(store, job.id, "failed", known.code, known.message)
     finally:
         shutil.rmtree(temp, ignore_errors=True)
-        (book_dir(settings.audio_dir, job.book_id) / "audiobook.mp3.part").unlink(missing_ok=True)
+        (book_dir(settings.audio_dir, job.book_id) / f"{job.id}.mp3.part").unlink(missing_ok=True)
     return True
 
 
@@ -101,6 +102,33 @@ def _remove_older_chapter_dirs(settings: Settings, job: Job) -> None:
             shutil.rmtree(old, ignore_errors=True)
 
 
+def _remove_older_audio(settings: Settings, job: Job) -> None:
+    out_dir = book_dir(settings.audio_dir, job.book_id)
+    if not out_dir.is_dir():
+        return
+    for old in out_dir.glob("*.mp3"):  # includes a pre-S5 audiobook.mp3, now superseded
+        if old.name != f"{job.id}.mp3":
+            old.unlink(missing_ok=True)
+
+
+def _sweep_unreferenced(store: Store, settings: Settings) -> None:
+    """Remove job files and chapter folders that no completed job points to."""
+    if not settings.chapters_dir.is_dir():
+        return  # nothing published yet
+    for out_dir in (d for d in settings.audio_dir.iterdir() if d.is_dir()):
+        latest = store.latest_completed_job(out_dir.name)
+        keep = latest.id if latest else None
+        for f in out_dir.glob("*.mp3"):
+            if f.name != "audiobook.mp3" and f.stem != keep:  # legacy file stays
+                f.unlink(missing_ok=True)
+    for book_chapters in (d for d in settings.chapters_dir.iterdir() if d.is_dir()):
+        latest = store.latest_completed_job(book_chapters.name)
+        keep = latest.id if latest else None
+        for job_dir in (d for d in book_chapters.iterdir() if d.is_dir()):
+            if job_dir.name != keep:
+                shutil.rmtree(job_dir, ignore_errors=True)
+
+
 def _convert(
     store: Store, engine: TtsEngine, settings: Settings, job: Job, temp: Path
 ) -> tuple[list[ChapterRow], float]:
@@ -128,7 +156,7 @@ def _convert(
             beat(settings)
     out_dir = book_dir(settings.audio_dir, job.book_id)
     out_dir.mkdir(parents=True, exist_ok=True)
-    part = out_dir / "audiobook.mp3.part"
+    part = out_dir / f"{job.id}.mp3.part"
     beat(settings)
     encode_mp3(wav, part, job.bitrate_kbps, book.title, settings.ffmpeg_timeout_s)
     book_seconds = probe_mp3(part)
@@ -139,8 +167,16 @@ def _convert(
     # Chapter folder first: it is served only once complete_job runs, so a failure
     # here leaves the previous audio in place.
     _publish_chapters(settings, job, export_dir)
-    os.replace(part, out_dir / "audiobook.mp3")  # atomic publish
+    os.replace(part, out_dir / f"{job.id}.mp3")  # atomic publish
     return _timed_rows(chapters, seconds), book_seconds
+
+
+def startup(store: Store, settings: Settings) -> None:
+    """Recover from a previous worker that died mid-job."""
+    store.fail_stale()
+    for part in settings.audio_dir.glob("*/*.mp3.part"):
+        part.unlink(missing_ok=True)
+    _sweep_unreferenced(store, settings)
 
 
 def main() -> None:
@@ -148,7 +184,7 @@ def main() -> None:
     settings = Settings.from_env()
     settings.ensure_dirs()
     store = Store(settings.db_path)
-    store.fail_stale()
+    startup(store, settings)
     engine = load_engine(settings)  # model loaded once per process
     log.info("worker ready")
     while True:

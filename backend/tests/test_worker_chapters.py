@@ -34,9 +34,9 @@ def test_failed_chapter_publish_keeps_previous_audio(
     settings: Settings, store: Store, engine: FakeTts, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     book_id = add_book(settings, store, TEXT)
-    store.create_job(book_id, PARAMS)
+    first = store.create_job(book_id, PARAMS)
     run_pending(store, engine, settings)
-    audio = settings.audio_dir / book_id / "audiobook.mp3"
+    audio = settings.audio_dir / book_id / f"{first.id}.mp3"
     before = audio.read_bytes()
     second = store.create_job(book_id, JobParams("fake_a", "en-us", 1.0, 192, False))
 
