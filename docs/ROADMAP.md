@@ -58,7 +58,7 @@ Per-sprint `PRD.md` and `TODO.md` live in `sprints/SN/`.
 | [S2](sprints/S2/PRD.md) | Ops hardening: worker health check, API errors                    | `v0.2.0` | Done        |
 | [S3](sprints/S3/PRD.md) | Data foundation: migrations, chapters, durations, typed responses | `v0.3.0` | Done        |
 | S4                      | Chapter export: chapter MP3s and ZIP with manifest                | `v0.4.0` | In progress |
-| S5                      | Crash and failure recovery: per-job files, startup sweep          | `v0.5.0` | In progress |
+| S5                      | Crash and failure recovery: per-job files, startup sweep          | `v0.5.0` | Done        |
 | S6                      | Content quality: headings, alt text, normalization, pronunciation | `v0.6.0` | Planned     |
 | S7                      | Library lifecycle: retention, cleanup, usage, retry, history      | `v0.7.0` | Planned     |
 | S8                      | Voices and models: hidden voices, model v1.1, voice preview       | `v0.8.0` | Planned     |
