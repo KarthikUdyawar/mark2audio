@@ -223,7 +223,11 @@ def create_app(settings: Settings, engine: TtsEngine) -> FastAPI:
     )
     def audio(book_id: str) -> FileResponse:
         book = store.get_book(book_id)
-        path = book_dir(settings.audio_dir, book_id) / "audiobook.mp3"
+        out_dir = book_dir(settings.audio_dir, book_id)
+        job = store.latest_completed_job(book_id)
+        path = out_dir / f"{job.id}.mp3" if job else out_dir / "audiobook.mp3"
+        if not path.is_file() and job:  # pre-S5 books keep the legacy file
+            path = out_dir / "audiobook.mp3"
         if book.status != "completed" or not path.is_file():
             raise AppError("NOT_READY", "Audio is not ready.", 404)
         return FileResponse(path, media_type="audio/mpeg", filename=f"{_slug(book.title)}.mp3")

@@ -52,7 +52,7 @@ def run_pending(store: Store, engine: TtsEngine, settings: Settings) -> bool:
             _settle(store, job.id, "failed", known.code, known.message)
     finally:
         shutil.rmtree(temp, ignore_errors=True)
-        (book_dir(settings.audio_dir, job.book_id) / "audiobook.mp3.part").unlink(missing_ok=True)
+        (book_dir(settings.audio_dir, job.book_id) / f"{job.id}.mp3.part").unlink(missing_ok=True)
     return True
 
 
@@ -128,7 +128,7 @@ def _convert(
             beat(settings)
     out_dir = book_dir(settings.audio_dir, job.book_id)
     out_dir.mkdir(parents=True, exist_ok=True)
-    part = out_dir / "audiobook.mp3.part"
+    part = out_dir / f"{job.id}.mp3.part"
     beat(settings)
     encode_mp3(wav, part, job.bitrate_kbps, book.title, settings.ffmpeg_timeout_s)
     book_seconds = probe_mp3(part)
@@ -139,7 +139,7 @@ def _convert(
     # Chapter folder first: it is served only once complete_job runs, so a failure
     # here leaves the previous audio in place.
     _publish_chapters(settings, job, export_dir)
-    os.replace(part, out_dir / "audiobook.mp3")  # atomic publish
+    os.replace(part, out_dir / f"{job.id}.mp3")  # atomic publish
     return _timed_rows(chapters, seconds), book_seconds
 
 
