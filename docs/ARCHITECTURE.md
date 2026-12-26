@@ -100,11 +100,11 @@ stateDiagram-v2
   Retry = new job.
 - Progress: `completed*100//total`, capped at 99 until the `completed` transition sets 100;
   never decreases; only written while `processing`.
-- Worker start: `fail_stale()` marks `processing` jobs `failed` / `WORKER_RESTARTED`.
+- Worker start: `startup()` runs `fail_stale()` (marks `processing` jobs `failed` / `WORKER_RESTARTED`), removes `*.mp3.part` files, and removes job files and chapter folders that no completed job points to. The legacy `audiobook.mp3` is kept.
 - Failure: `AppError` → `failed` with its code and message; out of disk space (`ENOSPC`) →
   `DISK_FULL`; any other exception → `INTERNAL`, generic message, stack trace in server log only.
 - Cancel: status set to `cancelled` via API; worker checks before each chunk and before publish.
-- `finally` always removes `data/temp/{job_id}` and `audiobook.mp3.part`.
+- `finally` always removes `data/temp/{job_id}` and `audio/{book_id}/{job_id}.mp3.part`.
 
 ## Conversion pipeline
 
@@ -115,8 +115,8 @@ stateDiagram-v2
 3. `chunk_chapters(chapters, chunk_max_chars)`.
 4. Per chunk, in order: cancel check → `engine.synthesize(text, voice, speed, language)` →
    `WavSink.write` → `WavSink.silence(silence_ms)` → `set_progress` → `beat`.
-5. `beat`, then `encode_mp3` (FFmpeg, argument list, timeout) to `audiobook.mp3.part`; `probe_mp3` validates.
-6. Cancel check; `os.replace` to `audiobook.mp3` (atomic); `Store.complete_job` sets
+5. `beat`, then `encode_mp3` (FFmpeg, argument list, timeout) to `audio/{book_id}/{job_id}.mp3.part`; `probe_mp3` validates.
+6. Cancel check; `os.replace` to `audio/{book_id}/{job_id}.mp3` (atomic); `Store.complete_job` sets
    `completed`, replaces the book's chapter rows with start and duration, and sets
    `chapter_count` and `duration_seconds`, in one transaction. A cancelled job writes nothing.
 
@@ -124,7 +124,7 @@ Chapter timing comes from samples per chunk; silence after a chunk belongs to th
 it. Book duration comes from `probe_mp3`, so the chapter sum can differ slightly (MP3 padding).
 
 Chapter export ([D-029](DECISION.md)) runs in the same job, after the book is probed and before the
-old audio is replaced. Each chapter is cut from `audiobook.mp3.part` with stream copy (no
+new file is published. Each chapter is cut from `audio/{book_id}/{job_id}.mp3.part` with stream copy (no
 re-encode), and each cut is probed. The files go to `temp/<job>/chapters` with `manifest.json` and
 `chapters.zip`. A cancel check follows, then `os.replace` swaps the audio, the chapter folder is
 published with one rename, and `complete_job` runs. A failed export fails the job with
@@ -176,14 +176,18 @@ removes its folder. Book and job ids are UUIDs.
 
 Chapter endpoints (`GET /books/{book_id}/chapters/{number}.mp3` and `GET /books/{book_id}/chapters.zip`)
 serve the latest completed job's files. Book detail (`GET /books/{book_id}`) adds
-`chapter_files_ready`. Missing files return 404 `CHAPTER_FILES_MISSING`; an unknown number returns
+`chapter_files_ready` and `audio_ready`. Missing files return 404 `CHAPTER_FILES_MISSING`; an unknown number returns
 404 `CHAPTER_NOT_FOUND`. Both routes are listed in the OpenAPI schema.
+
+`GET /books/{book_id}/audio` serves the latest completed job's MP3 whatever the latest job's status. A failed reconversion keeps the previous audio; 404 `NOT_READY` only when no completed job has a file.
 
 ## Storage
 
 ```text
 data/uploads/{book_id}/source.md
-data/audio/{book_id}/audiobook.mp3        (+ audiobook.mp3.part while publishing)
+data/audio/{book_id}/{job_id}.mp3         (latest completed job; older files removed on completion)
+data/audio/{book_id}/{job_id}.mp3.part    (while encoding)
+data/audio/{book_id}/audiobook.mp3        (pre-S5 books only; removed when a new job completes)
 data/chapters/{book_id}/{job_id}/         NN.mp3, manifest.json, chapters.zip (latest completed job)
 data/temp/{job_id}/book.wav               (removed after each job)
 data/mark2audio.db

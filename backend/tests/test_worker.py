@@ -28,7 +28,7 @@ def test_job_completes_with_valid_mp3_and_clean_temp(
     done = store.get_job(job.id)
     assert (done.status, done.progress_percent) == ("completed", 100)
     assert done.total_chunks == done.completed_chunks >= 2
-    assert probe_mp3(book_dir(settings.audio_dir, book_id) / "audiobook.mp3") > 0
+    assert probe_mp3(book_dir(settings.audio_dir, book_id) / f"{job.id}.mp3") > 0
     assert not (settings.temp_dir / job.id).exists()
     assert run_pending(store, engine, settings) is False
 
@@ -73,6 +73,61 @@ def test_cancel_stops_at_chunk_boundary_and_publishes_nothing(
     assert store.get_job(job.id).status == "cancelled"
     assert not (book_dir(settings.audio_dir, book_id) / "audiobook.mp3").exists()
     assert not (settings.temp_dir / job.id).exists()
+
+
+def test_completed_job_publishes_to_job_named_file(
+    settings: Settings, store: Store, engine: FakeTts
+) -> None:
+    book_id = add_book(settings, store)
+    job = store.create_job(book_id, PARAMS)
+    run_pending(store, engine, settings)
+    out_dir = book_dir(settings.audio_dir, book_id)
+    assert probe_mp3(out_dir / f"{job.id}.mp3") > 0
+    assert not (out_dir / "audiobook.mp3").exists()
+    assert not (out_dir / f"{job.id}.mp3.part").exists()
+
+
+def test_ffmpeg_failure_keeps_previous_served_audio(
+    settings: Settings, store: Store, engine: FakeTts, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    book_id = add_book(settings, store)
+    first = store.create_job(book_id, PARAMS)
+    run_pending(store, engine, settings)
+    served = book_dir(settings.audio_dir, book_id) / f"{first.id}.mp3"
+    before = served.read_bytes()
+
+    def ffmpeg_fails(*_args: object) -> None:
+        raise AppError("ENCODE_FAILED", "Audio encoding failed.", 500)
+
+    monkeypatch.setattr(worker, "encode_mp3", ffmpeg_fails)
+    second = store.create_job(book_id, JobParams("fake_a", "en-us", 1.0, 192, False))
+    run_pending(store, engine, settings)
+    assert store.get_job(second.id).error_code == "ENCODE_FAILED"
+    assert (latest := store.latest_completed_job(book_id)) is not None and latest.id == first.id
+    assert served.read_bytes() == before
+    assert not (book_dir(settings.audio_dir, book_id) / f"{second.id}.mp3.part").exists()
+
+
+def test_cancel_after_publish_leaves_served_audio_unchanged(
+    settings: Settings, store: Store, engine: FakeTts, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    book_id = add_book(settings, store)
+    first = store.create_job(book_id, PARAMS)
+    run_pending(store, engine, settings)
+    served = book_dir(settings.audio_dir, book_id) / f"{first.id}.mp3"
+    before = served.read_bytes()
+    second = store.create_job(book_id, JobParams("fake_a", "en-us", 1.0, 192, False))
+    real_publish = worker._publish_chapters
+
+    def cancel_during_publish(settings_: Settings, job: object, export_dir: Path) -> None:
+        store.transition(second.id, "cancelled")  # user cancels in the swap window
+        real_publish(settings_, job, export_dir)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(worker, "_publish_chapters", cancel_during_publish)
+    run_pending(store, engine, settings)
+    assert store.get_job(second.id).status == "cancelled"
+    assert (latest := store.latest_completed_job(book_id)) is not None and latest.id == first.id
+    assert served.read_bytes() == before
 
 
 def test_stale_job_recovered_on_start(settings: Settings, store: Store) -> None:
