@@ -237,11 +237,12 @@
       const msg = $("#jobmsg"); msg.className = job?.status === "failed" ? "err" : "";
       msg.textContent = !job ? "" : job.status === "failed" ? `Failed: ${job.error.message}`
         : active ? `${job.status} ${job.progress_percent}% ${job.current_chapter ?? ""}` : job.status;
-      $("#result").hidden = status !== "completed";
-      if (status === "completed") { $("#player").src = $("#dl").href = `/api/v1/books/${bookId}/audio?t=${Date.now()}`; }
+
     }
 
     function showChapterFiles(book) {
+      $("#result").hidden = !book.audio_ready; // last completed audio, even after a failed reconversion
+      if (book.audio_ready) { $("#player").src = $("#dl").href = `/api/v1/books/${bookId}/audio?t=${Date.now()}`; }
       const ready = book.chapter_files_ready;
       $("#zip").hidden = !ready; $("#zip").href = `/api/v1/books/${bookId}/chapters.zip`;
       $("#chapterhint").hidden = ready;

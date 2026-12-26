@@ -100,6 +100,17 @@ def create_app(settings: Settings, engine: TtsEngine) -> FastAPI:
         folder = chapter_dir(settings.chapters_dir, book_id, latest.id)
         return folder if folder.is_dir() else None
 
+    def ready_audio_path(book_id: str) -> Path | None:
+        """Audio of the latest completed job; pre-S5 books fall back to the legacy file."""
+        latest = store.latest_completed_job(book_id)
+        if latest is None:
+            return None
+        out_dir = book_dir(settings.audio_dir, book_id)
+        for path in (out_dir / f"{latest.id}.mp3", out_dir / "audiobook.mp3"):
+            if path.is_file():
+                return path
+        return None
+
     def files_missing() -> AppError:
         return AppError("CHAPTER_FILES_MISSING", "Chapter files are not ready. Reconvert.", 404)
 
@@ -171,6 +182,7 @@ def create_app(settings: Settings, engine: TtsEngine) -> FastAPI:
             ],
             latest_job=_job_out(latest) if latest else None,
             chapter_files_ready=ready_chapter_dir(book_id) is not None,
+            audio_ready=ready_audio_path(book_id) is not None,
         )
 
     @api.delete("/books/{book_id}", status_code=204)
@@ -223,12 +235,8 @@ def create_app(settings: Settings, engine: TtsEngine) -> FastAPI:
     )
     def audio(book_id: str) -> FileResponse:
         book = store.get_book(book_id)
-        out_dir = book_dir(settings.audio_dir, book_id)
-        job = store.latest_completed_job(book_id)
-        path = out_dir / f"{job.id}.mp3" if job else out_dir / "audiobook.mp3"
-        if not path.is_file() and job:  # pre-S5 books keep the legacy file
-            path = out_dir / "audiobook.mp3"
-        if book.status != "completed" or not path.is_file():
+        path = ready_audio_path(book_id)  # stays served after a failed reconversion
+        if path is None:
             raise AppError("NOT_READY", "Audio is not ready.", 404)
         return FileResponse(path, media_type="audio/mpeg", filename=f"{_slug(book.title)}.mp3")
 
