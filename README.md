@@ -28,6 +28,7 @@ database stops an older app with `DB_TOO_NEW`).
 
 `make test lint typecheck` (pytest with 80% coverage gate, ruff with security rules, strict mypy).
 `make smoke` runs the real-model test (it also runs in `make test` when the model files and FFmpeg exist).
+`make e2e` runs the browser and chaos test against the running stack (`make up`, real model): it kills the worker during a reconversion and checks that the first audio is unchanged.
 
 Local CI: `make ci` (needs [`act`](https://github.com/nektos/act)). Opt-in scans, off by default:
 `make trivy`, `make sonar` ([ARCHITECTURE.md](docs/ARCHITECTURE.md#optional-tooling-off-by-default)).
@@ -47,8 +48,9 @@ Local CI: `make ci` (needs [`act`](https://github.com/nektos/act)). Opt-in scans
   stopped or stuck; see `docker compose logs worker`. One very long FFmpeg encode can also show
   it. Compose does not restart on it ([D-020](docs/DECISION.md#d-020--worker-health-check-by-heartbeat-file)).
 - _`DISK_FULL` error_: free disk space under `data/` and convert again.
+- _Stray files in `data/audio/<id>`_: a crash mid-conversion can leave a `<job>.mp3.part` or an unused job file. The next worker start removes them; no action needed.
 - _Known limitation_: if deleting a book fails to remove its files, orphans can stay in
-  `data/uploads/<id>` or `data/audio/<id>`. The UI does not show them; remove the folder by hand.
+  `data/uploads/<id>`. The UI does not show them; remove the folder by hand.
 
 ## Status
 
